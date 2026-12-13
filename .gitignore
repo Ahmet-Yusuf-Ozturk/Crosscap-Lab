@@ -1,0 +1,19 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Node / logs / local exports
+node_modules/
+npm-debug.log*
+*.log
+example.svg
+crosscap-*.svg
+crosscap-*.png
+crosscap-lab.json

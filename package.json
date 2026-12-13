@@ -1,0 +1,22 @@
+{
+  "name": "crosscap-lab",
+  "version": "0.1.0",
+  "description": "Interactive visualizer and zero-dependency JavaScript SDK for mapping classes on orientable and nonorientable surfaces.",
+  "main": "crosscap-sdk.js",
+  "scripts": {
+    "build": "node bundle.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mapping-class-group",
+    "topology",
+    "nonorientable-surfaces",
+    "crosscap",
+    "dehn-twist",
+    "braid-group",
+    "visualization"
+  ]
+}

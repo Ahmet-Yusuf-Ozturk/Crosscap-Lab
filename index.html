@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8faf9">
+  <title>Crosscap Lab · Mapping class visualizer</title>
+  <link rel="icon" type="image/svg+xml" href="./knot.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./physics.js"></script>
+  <script defer src="./engine.js"></script>
+  <script defer src="./draw.js"></script>
+  <script defer src="./homology.js"></script>
+  <script defer src="./paths.js"></script>
+  <script defer src="./disk.js"></script>
+  <script defer src="./relations.js"></script>
+  <script defer src="./words.js"></script>
+  <script defer src="./tighten.js"></script>
+  <script defer src="./morph.js"></script>
+  <script defer src="./timeline.js"></script>
+  <script defer src="./geometry3d.js"></script>
+  <script defer src="./render3d.js"></script>
+  <script defer src="./surfaces.js"></script>
+  <script defer src="./threebraid.js"></script>
+  <script defer src="./scene.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><img src="./knot.svg" alt="" width="39" height="39">Crosscap Lab</div>
+    <div class="segments" id="surfaceModes" role="group" aria-label="Surface model">
+      <button data-planar="false" aria-pressed="true"><i data-icon="crosscap"></i>Nonorientable</button>
+      <button data-planar="true" aria-pressed="false"><i data-icon="boundary"></i>Orientable</button>
+    </div>
+    <div class="top-actions">
+      <button class="solid" id="editSurface"><i data-icon="tools"></i>Edit surface</button>
+      <button class="plain" id="guide" aria-label="Open guide"><i data-icon="book"></i><span>Guide</span></button>
+      <div class="file">
+        <button class="bordered" id="file" aria-expanded="false" aria-label="Project files"><i data-icon="folder"></i><span>File</span><i data-icon="chevron"></i></button>
+        <div class="file-menu" id="fileMenu" hidden>
+          <button id="export"><i data-icon="download"></i><span>Export SVG</span></button>
+          <button id="save"><i data-icon="save"></i>Save project</button>
+          <button id="open"><i data-icon="folder"></i>Open project</button>
+          <button id="demo"><i data-icon="crosscap"></i>Mixed example</button>
+          <button id="braidDemo"><i data-icon="puncture"></i>Three punctures</button>
+          <button id="arcDemo"><i data-icon="arc"></i>Arc comparison</button>
+          <button id="longDemo"><i data-icon="arc"></i>Long braid<small>7 moves</small></button>
+          <button id="lanternDemo"><i data-icon="loop"></i>Lantern relation</button>
+          <button id="torusDemo"><i data-icon="handle"></i>One-holed torus<small>3D</small></button>
+          <button id="twoDemo"><i data-icon="handle"></i>Genus two<small>3D</small></button>
+          <input hidden type="file" id="importFile" accept=".json,application/json">
+        </div>
+      </div>
+    </div>
+  </header>
+  <main>
+    <aside aria-label="Simulation settings">
+      <div id="editor" hidden>
+        <section>
+          <div class="section-title"><h2>Surface tools</h2><button id="blank" class="link">Blank disk</button></div>
+          <div class="palette" aria-label="Placement tools">
+            <button data-tool="move"><i data-icon="move"></i>Move</button>
+            <button data-tool="puncture" draggable="true"><i data-icon="puncture"></i>Puncture</button>
+            <button data-tool="boundary" draggable="true"><i data-icon="boundary"></i>Boundary</button>
+            <button data-tool="crosscap" draggable="true"><i data-icon="crosscap"></i>Crosscap</button>
+            <button data-tool="handle" draggable="true" hidden><i data-icon="handle"></i>Handle</button>
+          </div>
+          <p class="tool-note">Choose a tool and click the disk, or drag an item onto it.</p>
+        </section>
+        <section>
+          <div class="section-title"><h2>On the disk</h2><span id="total"></span></div>
+          <div id="objects"></div>
+          <div id="inspector" hidden>
+            <div class="fields">
+              <label>x<input type="number" id="posX" min="-1" max="1" step="0.01"></label>
+              <label>y<input type="number" id="posY" min="-1" max="1" step="0.01"></label>
+              <label id="radField">Radius<input type="number" id="size" min="0.035" max="0.95" step="0.005"></label>
+            </div>
+            <button id="remove" class="link"><i data-icon="trash"></i>Remove selected</button>
+          </div>
+        </section>
+        <section>
+          <div class="section-title"><h2>Example surfaces</h2></div>
+          <button class="example" id="classic"><i data-icon="crosscap"></i>One-holed Klein bottle<i data-icon="arrow"></i></button>
+          <button class="example" id="mixed"><i data-icon="tools"></i>Mixed disk<i data-icon="arrow"></i></button>
+          <button class="example" id="three"><i data-icon="puncture"></i>Three punctures<i data-icon="arrow"></i></button>
+          <button class="example" id="torus"><i data-icon="handle"></i>One-holed torus<i data-icon="arrow"></i></button>
+          <button class="example" id="double"><i data-icon="handle"></i>Genus two<i data-icon="arrow"></i></button>
+          <p class="tool-note">The outer rim counts as one boundary. Punctures count separately.</p>
+          <p class="tool-note" id="handleHint">One handle adds two paired rims and raises the genus by one. The pair counts as a single handle, with no extra boundary.</p>
+        </section>
+      </div>
+      <div id="settings">
+      <section class="input-section">
+        <div class="section-title">
+          <h2>Input path</h2>
+          <button id="draw" class="link"><i data-icon="pencil"></i>Draw</button>
+        </div>
+        <div class="segments" role="group" aria-label="Path type">
+          <button data-kind="arc" aria-pressed="true"><i data-icon="arc"></i>Arc</button>
+          <button data-kind="curve" aria-pressed="false"><i data-icon="loop"></i>Curve</button>
+        </div>
+        <label class="select-wrap">
+          <span class="mini" id="mini"></span>
+          <select id="preset" aria-label="Path preset"></select>
+          <i data-icon="chevron"></i>
+        </label>
+      </section>
+      <section class="generators">
+        <div class="section-title">
+          <h2>Mapping class</h2>
+          <label class="switch inverse">Inverse<input type="checkbox" id="inverse"><span></span></label>
+        </div>
+        <div class="class-list" role="group" aria-label="Generator for selected step">
+          <button class="generator" data-op="U" aria-pressed="true">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <use href="#pair"/>
+              <path d="M43 12Q27 -4 10 11m.5 -6L9 12l7 0M9 28Q25 44 42 29m-.5 6L43 28l-7 0"/>
+            </svg>
+            <span>Crosscap transposition</span><em>U</em>
+          </button>
+          <button class="generator" data-op="Y" aria-pressed="false" aria-label="Crosscap slide, Y-homeomorphism">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <use href="#pair"/>
+              <path d="M11 10 C20 -2 50 4 50 20 C50 37 21 41 10 30m0 6 -1 -7 7 -1"/>
+              <path d="M18 20H33" stroke-dasharray="2 3"/>
+            </svg>
+            <span>Crosscap slide</span><em>Y</em>
+          </button>
+          <button class="generator" data-op="T" aria-pressed="false">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <use href="#pair"/>
+              <path d="M12 13C12 0 40 0 40 13 M40 27C40 40 12 40 12 27 M25 1l5 3.8 -5 3.6 M27 39l-5 -3.8 5 -3.6"/>
+            </svg>
+            <span>Dehn twist</span><em>T<sub>α</sub></em>
+          </button>
+          <button class="generator" data-op="A" aria-pressed="false">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true"><circle cx="14" cy="20" r="6.6"/><circle cx="39" cy="20" r="6.6"/><ellipse cx="14" cy="20" rx="12" ry="14" stroke-dasharray="4 3"/><path d="m10 2-4 6 7 2"/></svg>
+            <span>Meridian twist</span><em>A</em>
+          </button>
+          <button class="generator" data-op="B" aria-pressed="false">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true"><circle cx="12" cy="20" r="6.6"/><circle cx="40" cy="20" r="6.6"/><path d="M12 13c8-16 20 30 28 14m-7 0 7 0-1 7"/></svg>
+            <span>Longitude twist</span><em>B</em>
+          </button>
+          <button class="generator" data-op="H" aria-pressed="false">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <circle cx="12" cy="20" r="3.2" fill="currentColor"/><circle cx="40" cy="20" r="3.2" fill="currentColor"/>
+              <path d="M43 12Q27 -4 10 11m.5 -6L9 12l7 0M9 28Q25 44 42 29m-.5 6L43 28l-7 0"/>
+            </svg>
+            <span>Puncture half twist</span><em>H</em>
+          </button>
+          <button class="generator" data-op="D" aria-pressed="false">
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <circle cx="14" cy="20" r="5"/><circle cx="38" cy="20" r="5"/>
+              <ellipse cx="26" cy="20" rx="23" ry="14" stroke-dasharray="4 3"/>
+              <path d="M37 8Q26 4 15 8m3-5-3 5 6 2"/>
+            </svg>
+            <span>Dehn twist around pair</span><em>D</em>
+          </button>
+          <button class="generator" data-op="R" aria-pressed="false" hidden>
+            <svg viewBox="0 0 52 40" class="glyph" aria-hidden="true">
+              <ellipse cx="26" cy="20" rx="12" ry="8"/><ellipse cx="26" cy="20" rx="21" ry="15" stroke-dasharray="4 3"/>
+              <path d="M34 8Q22 2 12 11m0-5v6h6"/>
+            </svg>
+            <span>Boundary twist</span><em>R</em>
+          </button>
+        </div>
+        <div id="targets">
+          <div class="pair-row">
+            <label for="first" id="rimSelect" hidden>Boundary</label>
+            <button id="pick" class="link"><i data-icon="target"></i>Pick pair</button>
+            <select id="first" aria-label="First target"></select>
+            <button id="swap" title="Reverse target order" aria-label="Reverse target order"><i data-icon="swap"></i></button>
+            <select id="second" aria-label="Second target"></select>
+          </div>
+        </div>
+        <p class="tool-note" id="noPair" hidden></p>
+        <div id="sequence">
+        <div class="word-heading"><span>Sequence</span><button class="link" id="add"><i data-icon="plus"></i>Add step</button></div>
+        <div class="word-row">
+          <div id="word" aria-label="Sequence in playback order"></div>
+          <button id="homology" class="link" title="Inspect the action on homology">Homology<i data-icon="inspect"></i></button>
+        </div>
+        <div id="relations" hidden>
+          <label class="switch">Use relations<input type="checkbox" id="reduce" checked><span></span></label>
+          <div id="reduction" role="status"></div>
+          <div id="shortWord" aria-label="Reduced sequence"></div>
+        </div>
+        </div>
+        <div id="planarTools" hidden>
+          <button id="classification" hidden aria-label="View Nielsen–Thurston classification">
+            <span>Three-braid type</span><strong id="braidType"></strong><i data-icon="inspect"></i>
+          </button>
+          <button id="tryBraid" class="link"><i data-icon="play"></i>Try three punctures</button>
+        </div>
+      </section>
+      <section class="display">
+        <div class="section-title"><h2>Display</h2></div>
+        <label class="switch">Original path<input id="original" type="checkbox" checked><span></span></label>
+        <label class="switch">Surface mesh<input id="mesh" type="checkbox" checked><span></span></label>
+        <label class="switch">Labels<input id="labels" type="checkbox" checked><span></span></label>
+        <label class="switch">Move support<input id="support" type="checkbox"><span></span></label>
+        <label class="switch" id="eachRow">Tighten after each move<input id="eachMove" type="checkbox"><span></span></label>
+        <label class="switch" id="xrayRow" hidden>Show hidden strands<input id="xray" type="checkbox" checked><span></span></label>
+      </section>
+      </div>
+    </aside>
+    <article class="stage" aria-label="Interactive surface">
+      <div class="stage-top">
+        <div>
+          <h1 id="surfaceName">One-holed Klein bottle</h1>
+          <div class="surface-details" id="details"></div>
+        </div>
+        <div class="tools">
+          <div id="dimension" class="segments" role="group" aria-label="Surface view" hidden>
+            <button id="diskView" aria-pressed="true" title="Show the disk diagram"><i data-icon="disk"></i>Disk</button>
+            <button id="spaceView" aria-pressed="false" title="Show the 3D surface"><i data-icon="cube"></i>3D</button>
+            <button id="closedView" aria-pressed="false" title="Fill every boundary with a disk and view the resulting surface in 3D">Closed 3D</button>
+          </div>
+          <div id="compare" class="segments" role="group" aria-label="Path representative">
+            <button id="asMapped" aria-pressed="false" title="Show the direct image of the source path">As mapped</button>
+            <button id="tight" aria-pressed="true" title="Animate the slide from the mapped path to a shorter representative">Tightened</button>
+            <span id="measure"></span>
+          </div>
+          <div class="zoom">
+            <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+            <button id="scale" title="Reset view" aria-label="Reset view">100%</button>
+            <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+          </div>
+          <button class="bordered square" id="focus" title="Focus view" aria-label="Focus view" aria-pressed="false"><i data-icon="expand"></i></button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <canvas id="surface3d" tabindex="0" role="img" aria-label="Orientable surface in 3D. Drag or use arrow keys to rotate. Press Home to reset." hidden></canvas>
+        <svg id="scene" xmlns="http://www.w3.org/2000/svg" viewBox="-560 -348 1120 696" role="img" aria-label="Disk model">
+          <defs id="paint"></defs>
+          <g id="camera">
+            <g id="sheet"></g>
+            <g id="holes"></g>
+            <g id="overlay"></g>
+            <g id="ink"></g>
+            <g id="draft"></g>
+          </g>
+        </svg>
+      </div>
+      <div class="bottom">
+        <div id="notice" role="status" hidden></div>
+        <div id="spaceWarning" role="status" hidden></div>
+        <div id="editing" class="transport" hidden>
+          <div class="edit-actions">
+            <button class="bare" title="Undo edit" aria-label="Undo edit" id="backEdit"><i data-icon="undo"></i></button>
+            <button class="bare" title="Redo edit" aria-label="Redo edit" id="redoEdit"><i data-icon="redo"></i></button>
+            <strong id="toolName">Move</strong>
+            <button class="plain" id="abortEdit">Cancel</button>
+            <button class="solid" id="applyEdit">Done</button>
+          </div>
+          <div id="editHint" role="status"></div>
+        </div>
+        <div id="picking" class="transport" hidden>
+          <div class="draw-title"><strong id="pickTitle"></strong><button class="link" id="abortPick">Cancel</button></div>
+          <div id="pickHint" role="status"></div>
+        </div>
+        <div class="legend" id="legend">
+          <span id="orbitHint" hidden><i data-icon="orbit"></i>Drag to rotate</span>
+          <span id="capNote" title="Each boundary is filled. Endpoints stay marked. Homology and word reduction use the original surface." hidden>Boundaries capped</span>
+          <span><b class="key current"></b><span id="pathLabel">Arc</span></span>
+          <span id="originalKey"><b class="key ghost"></b>Original</span>
+          <span id="capKey"><i data-icon="crosscap"></i>Crosscap</span>
+          <span id="handleKey"><i data-icon="handle"></i>Handle</span>
+          <span id="boundaryKey"><i data-icon="boundary"></i>Boundary</span>
+          <span id="pointKey"><i data-icon="puncture"></i>Puncture</span>
+        </div>
+        <div id="identity" class="transport" hidden>
+          <strong>Identity</strong>
+          <span id="identityReason"></span>
+          <button class="link" id="playOriginal"><i data-icon="play"></i>Play original</button>
+        </div>
+        <div class="transport" id="transport">
+          <div class="caption">
+            <div class="now"><em id="opSymbol">U</em><strong id="opName">Crosscap transposition</strong></div>
+            <span id="description"></span>
+            <button class="link" id="spread" hidden aria-pressed="false" title="Compare a static layout with the same reduced crossings">Space strands</button>
+            <button class="link" id="replayTight" hidden><i data-icon="restart"></i>Replay tightening</button>
+          </div>
+          <div class="player">
+            <button class="play" id="play" title="Play (Space)" aria-label="Play"><i data-icon="play"></i></button>
+            <button id="restart" class="bare" title="Reset to start" aria-label="Reset to start"><i data-icon="restart"></i></button>
+            <div class="scrub">
+              <input type="range" min="0" max="1000" value="0" id="progress" aria-label="Animation progress">
+              <div id="ticks"></div>
+            </div>
+            <output id="time" for="progress">0:00 / 0:05</output>
+            <div class="speed"><span id="speedValue">1×</span><i data-icon="chevron"></i>
+              <select id="speed" aria-label="Playback speed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option><option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </div>
+            <button class="bare" id="repeat" title="Loop animation" aria-label="Loop animation" aria-pressed="false"><i data-icon="repeat"></i></button>
+          </div>
+        </div>
+        <div id="drawing" class="transport" hidden>
+          <div class="draw-title"><strong id="drawTitle"></strong>
+            <button class="link" id="undo"><i data-icon="undo"></i>Undo point</button>
+            <button class="link" id="cancel">Cancel</button>
+          </div>
+          <div id="hint" role="status"></div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <dialog id="action" aria-labelledby="actionTitle">
+    <div class="dialog-head"><h2 id="actionTitle">Action on homology</h2><button class="bare" aria-label="Close homology" id="closeAction"><i data-icon="close"></i></button></div>
+    <div class="pages">
+      <p>The full sequence acts on integral first homology. Use a counterclockwise core for each crosscap, a counterclockwise loop around each puncture or inner boundary, and a meridian and longitude for each handle.</p>
+      <p id="capMath" hidden>These coordinates are computed on the original surface before capping. Filling the boundaries can change the homology and the mapping class.</p>
+      <p id="basis"></p>
+      <div class="equation" id="equation"></div>
+      <div class="math-key"><span>Sequence matrix</span><span>Input</span><span>Image</span></div>
+      <p id="reading"></p>
+      <p>Each column is the image of a basis element. Positions refer to the fixed diagram, even when the labels move during an exchange.</p>
+      <p>Different moves can have the same matrix. For example, a double transposition acts trivially on homology but twists the boundary collar.</p>
+    </div>
+  </dialog>
+  <dialog id="theory" aria-labelledby="theoryTitle">
+    <div class="dialog-head"><h2 id="theoryTitle">Three-braid type</h2><button class="bare" aria-label="Close classification" id="closeTheory"><i data-icon="close"></i></button></div>
+    <div class="pages">
+      <p id="classificationResult"></p>
+      <div class="equation" id="braidMatrix"></div>
+      <p>Here the outer boundary is collapsed to a marked point. This gives a four-punctured sphere. A full twist of all three strands becomes trivial in this calculation. The animation still fixes the boundary pointwise.</p>
+      <p>For adjacent exchanges of three punctures the braid acts through PSL(2, ℤ). The displayed matrix is one lift to SL(2, ℤ). Its absolute trace determines the type, with a separate check for ±I.</p>
+      <dl>
+        <dt>&lt; 2</dt><dd><strong>Periodic.</strong> Some positive power becomes the identity.</dd>
+        <dt>= 2</dt><dd><strong>Reducible</strong> when the matrix differs from ±I. It preserves an essential curve. The two scalar matrices give the identity after collapse.</dd>
+        <dt>&gt; 2</dt><dd><strong>Pseudo-Anosov.</strong> A pair of transverse measured foliations is stretched and contracted by reciprocal factors.</dd>
+      </dl>
+      <p>This matrix describes the three-braid quotient. The Homology panel computes the separate action on the original punctured disk.</p>
+      <p>See Farb and Margalit, <a href="https://doi.org/10.1515/9781400839049" target="_blank" rel="noopener">A Primer on Mapping Class Groups</a>, chapters 9 and 13.</p>
+    </div>
+  </dialog>
+  <dialog id="manual" aria-labelledby="manualTitle">
+    <div class="dialog-head"><h2 id="manualTitle">Using Crosscap Lab</h2><button class="bare" aria-label="Close guide" id="close"><i data-icon="close"></i></button></div>
+    <div class="pages">
+      <p>Choose <strong>File → Mixed example</strong> and press <strong>Play</strong>. The arc passes through c₁. Watch a slide on c₁ and c₃ followed by a puncture half twist. The dashed gray line shows the starting path.</p>
+      <h3>Switching surfaces</h3>
+      <p><strong>Orientable</strong> uses handles. <strong>Nonorientable</strong> uses crosscaps. Each mode remembers its own layout, paths and sequence. The modes share punctures and inner boundaries when space permits. File saves the active view.</p>
+      <p>Try <strong>File → One-holed torus</strong>. Follow the orange arc over the handle. Select <strong>Disk</strong> to see where it enters h₁⁺ and continues from the matching marker on h₁⁻. The two purple rims have opposite orientations. Together they add one handle and leave the boundary count unchanged. In <em>S<sub>g,b</sub></em>, <em>g</em> counts handles.</p>
+      <p>To increase the genus, choose <strong>Orientable → Edit surface → Handle</strong> and click the midpoint of a new pair. Drag either rim to reposition it. Resizing and removal affect the pair. <strong>Genus two</strong> loads a two-handle layout.</p>
+      <h3>Exploring the 3D surface</h3>
+      <p>Select <strong>3D</strong> on an orientable surface. Drag to rotate, scroll or pinch to zoom, and hold Shift while dragging to pan. Click the zoom percentage to reset. With the surface focused, use the arrow keys to rotate or Home to reset. All views share one path and clock.</p>
+      <p><strong>Closed 3D</strong> fills every boundary with a disk. Try <strong>File → Genus two → Closed 3D</strong> and rotate beneath the surface. Punctures remain marked, and arc endpoints on former boundaries stay at their original positions. Homology, relations and tightening still use the surface before capping. Return to <strong>Disk</strong> to see the original boundaries.</p>
+      <p>Dashed orange shows the parts of the path hidden by the surface. Toggle <strong>Show hidden strands</strong> to remove them. Gray dashes show the original path. Rotate to tell whether strands meet or just overlap in the projection.</p>
+      <p>Drawing, editing and selecting targets use the disk, then return to the 3D view. If closely spaced handles cannot be separated, move the rims in the disk. The chosen 3D shape is one realization of the same topology.</p>
+      <h3>Building a disk</h3>
+      <p>In <strong>Edit surface</strong>, pick a tool and click the disk, or drag a tool onto it. Drag a feature to reposition it. Select it to edit its coordinates or radius. <strong>Done</strong> applies the layout and updates the available paths. <strong>Cancel</strong> restores the previous disk.</p>
+      <h3>Reading the surface</h3>
+      <p>Each crossed disk represents a crosscap. Its interior is removed and opposite points of the rim are identified. Follow the path from the opposite marker. Matching numbers distinguish crossings when space allows. Double circles mark inner boundaries. Dots mark punctures.</p>
+      <p>In <em>N<sub>g,b</sub></em>, <em>g</em> counts crosscaps and <em>b</em> counts all boundary components, including the outer circle. Punctures are counted separately. All boundaries stay fixed pointwise. If you glue a disk to a boundary, each completed map extends by the identity on that disk.</p>
+      <h3>Drawing a path</h3>
+      <p>Select <strong>Arc</strong> or <strong>Curve</strong>, then <strong>Draw</strong>. Click successive points. An arc can start or end on any boundary or at a puncture. To close a curve, click its start. Enter a crosscap to continue at the antipode, or enter a purple rim to continue on its partner. Paths may cross themselves.</p>
+      <h3>Trying the generators</h3>
+      <dl>
+        <dt>U</dt><dd><strong>Crosscap transposition.</strong> Exchange two crosscaps counterclockwise. The labels follow the rims.</dd>
+        <dt>T<sub>α</sub></dt><dd><strong>Dehn twist.</strong> Cut along the two-sided loop α through both crosscaps, twist one full turn and reglue. The dashed teal line marks the temporary cut. Ends on the cut can separate during the animation.</dd>
+        <dt>Y</dt><dd><strong>Crosscap slide.</strong> Select the core to slide first, then its partner. The Y-homeomorphism is shown as a twist followed by an exchange, <em>Y = U ∘ T<sub>α</sub></em>. The inverse undoes these steps in reverse order.</dd>
+        <dt>A</dt><dd><strong>Meridian twist.</strong> Twist around the selected handle rim. On a one-holed torus the longitude β goes to β − α in homology.</dd>
+        <dt>B</dt><dd><strong>Longitude twist.</strong> Twist along the loop joining the two rims. On a one-holed torus the meridian α goes to α + β in homology.</dd>
+        <dt>H</dt><dd><strong>Puncture half twist.</strong> Exchange two punctures counterclockwise. An arc ending at a moving puncture follows it.</dd>
+        <dt>D</dt><dd><strong>Dehn twist around a pair.</strong> Pick two punctures, two inner boundaries or one of each. Cut along the dashed curve surrounding the pair, twist the outer collar one full turn and reglue. Both inner features stay fixed. For two punctures this gives the same completed map as two half twists.</dd>
+        <dt>R</dt><dd><strong>Boundary twist.</strong> Twist once in a collar of the selected inner boundary or the outer rim ∂. The boundary itself stays fixed.</dd>
+      </dl>
+      <h3>Classifying a three-braid</h3>
+      <p>Choose <strong>File → Three punctures</strong>. Click <strong>Three-braid type</strong> to inspect the Nielsen–Thurston type after collapsing the outer boundary to a marked point. The example is pseudo-Anosov. Turn off the inverse on step two to get a periodic example, or remove step two to get a reducible one.</p>
+      <p>The type is calculated only for three horizontally aligned punctures with no inner boundaries and moves on adjacent pairs. A homology matrix alone cannot classify a general mapping class.</p>
+      <h3>Composing moves</h3>
+      <p><strong>Add step</strong> copies the selected move to the end. Click a step to edit its generator, pair or <strong>Inverse</strong> setting. Steps play from left to right. Targets refer to positions in the starting disk. Swapping the pair reverses the sign of T and changes which core Y slides.</p>
+      <p>Turn on <strong>Move support</strong> to see the local region chosen around the pair. Other connecting routes can give different maps. <strong>As mapped</strong> shows the direct action, which fixes points outside this region.</p>
+      <h3>Inspecting a result</h3>
+      <p>Drag the timeline or press <kbd>Space</kbd> to play or pause. Drag to pan when zoomed in. Click the zoom percentage to reset. Press <kbd>Esc</kbd> to leave drawing, selection or focus view.</p>
+      <p><strong>File → Save project</strong> keeps the surface, active path, sequence, playback time, tightening settings and 3D camera. <strong>Open project</strong> restores them. Export the full disk as SVG or the current 3D view as PNG.</p>
+      <h3>Shortening a sequence</h3>
+      <p><strong>Use relations</strong> looks for an equivalent, shorter sequence before animating the path. The editable steps stay intact. The intermediate motion and the final drawing may change within the same mapping class. Turn the switch off to replay every original step.</p>
+      <p>Open <strong>File → Lantern relation</strong>. For this arrangement the twists around pairs 23, 13, 12 in playback order equal one twist at each of the four boundaries. The four inverse boundary twists then cancel them. Choose <strong>Play original</strong> to watch all seven moves. The order of the pair twists matters.</p>
+      <p>The lab also checks inverse cancellations, disjoint supports, crosscap slide identities, half-twist squares and braid relations. On the one-holed torus, repeating A then B six times gives one outer boundary twist. The rules apply only when the chosen curves and surface meet the required conditions. Some words have no shorter form under these rules.</p>
+      <h3>Watching the path tighten</h3>
+      <p>Choose <strong>File → Arc comparison</strong>. The first ten seconds show the mapped path. The purple section of the timeline shows a two-second slide to the shorter path. Use <strong>Replay tightening</strong> to repeat it, or drag the timeline to inspect intermediate positions. <strong>As mapped</strong> skips this slide.</p>
+      <p><strong>Tighten after each move</strong> carries a shorter path into the next move. It starts enabled for four or more playback moves spanning different supports. A crosscap slide finishes both phases before tightening begins. On long sequences, the percentage measures the shortening of the current mapped path.</p>
+      <p><strong>File → Long braid</strong> starts after step five. Press Play to see the next two twists or reset to see all seven moves. Zoom in to inspect dense strands. A local slide can remove small folds even when moving all strands together is unsafe.</p>
+      <p>If a shorter layout passes the crossing and endpoint checks but a continuous slide to it is unavailable, choose <strong>Space strands</strong> at the end of a move. This is a static comparison. Playback continues from the animated path.</p>
+      <p>Tightening reduces backtracking, spaces strands apart and rounds corners. The percentage compares lengths in the flat unit disk. The slide can move points outside the map’s support. If the checks fail, the mapped path stays visible. This numerical method gives no guarantee of a unique shortest representative or minimal intersection.</p>
+      <p>Springs model shear. Intermediate frames can have moving rims, punctures or temporary cuts. At seven seconds in the comparison, the four ends on the dashed cut will reconnect when the twist finishes. The mesh is a reference grid. Homology alone cannot certify isotopy.</p>
+      <div class="sources">Further reading<br>
+        <a href="https://doi.org/10.1515/9781400839049" target="_blank" rel="noopener">B. Farb and D. Margalit, A Primer on Mapping Class Groups, chapters 3–5, 9 and 13</a><br>
+        <a href="https://doi.org/10.3390/math10091476" target="_blank" rel="noopener">S. Öykü Yurttaş, Curves on Non-Orientable Surfaces and Crosscap Transpositions</a><br>
+        <a href="https://arxiv.org/abs/1006.5410" target="_blank" rel="noopener">B. Szepietowski, Crosscap Slides and the Level 2 Mapping Class Group of a Nonorientable Surface, §2.2</a>
+      </div>
+    </div>
+  </dialog>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs><g id="pair">
+      <circle cx="12" cy="20" r="6.6"/><circle cx="40" cy="20" r="6.6"/>
+      <path d="M8 16l8 8m0-8 -8 8M36 16l8 8m0-8 -8 8"/>
+    </g></defs>
+  </svg>
+</body>
+</html>
