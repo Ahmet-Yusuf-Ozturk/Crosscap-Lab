@@ -164,10 +164,13 @@
       if (words.some(w=>!w) || (closed && !words[0].length)) continue;
       let count = 0;
       for (const word of words) for (const e of word) { e.gate.visits.push(e); count++; }
-      if (count>600) return original;
-      const order=kind==="arc" && lines.length===1 &&
-        S.radius(start)>1-1e-9 && S.radius(end)>1-1e-9 && features.every(f=>!f.r) ?
-        laneOrder(words[0],mesh,lines[0]) : (x,y)=>x.u-y.u;
+      const ordered=kind==="arc" && lines.length===1 &&
+        S.radius(start)>1-1e-9 && S.radius(end)>1-1e-9 && features.every(f=>!f.r);
+      // A three-puncture braid can have over a thousand gate visits but
+      // still admit a much smaller stationary representative. Keep the
+      // separate, stricter limit for computing a continuous slide.
+      if (count>(ordered && features.length===3 ? 1200 : 600)) return original;
+      const order=ordered ? laneOrder(words[0],mesh,lines[0]) : (x,y)=>x.u-y.u;
       for (const gate of mesh.gates) {
         const {a,b,left,right,visits} = gate;
         visits.sort(order);

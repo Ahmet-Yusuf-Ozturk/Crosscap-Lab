@@ -336,7 +336,11 @@
           handle ? "#f4efff" : boundary ? "#f8faf9" : "#f2f9f6");
       }
     }
-    return { shading: '<g clip-path="url(#inside)">' + shading + '</g>', caps: caps + names,
+    // Dense winding can cover the puncture dots and their labels. In
+    // this view place them above the linework, below endpoint markers.
+    const front=opts.inkScale<.65 && points.length===features.length && !opts.drawing;
+    return { shading: '<g clip-path="url(#inside)">' + shading + '</g>',
+      caps: front ? "" : caps + names, marks: front ? caps + names : "",
       grid: opts.mesh ? grid(standard, angle) : "", cutouts, roundCaps, handles, obstacles };
   }
 
@@ -470,10 +474,10 @@
   }
 
   function pathInk(lines, path, opts, base) {
-    if (!path) return "";
+    if (!path) return base.marks;
     const scale=opts.inkScale ?? 1;
     let s = stroke(path, "#fffdf7", (opts.tidy ? 7.5 : 10)*scale, 'opacity=".98"') +
-      stroke(path, orange, (opts.tidy ? 4.8 : 6.2)*scale);
+      stroke(path, orange, (opts.tidy ? 4.8 : 6.2)*scale) + base.marks;
     const obstacles = base.obstacles.slice();
     for (const [i, line] of lines.entries()) {
       for (const end of [0, 1]) {

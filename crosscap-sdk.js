@@ -1955,7 +1955,11 @@
           handle ? "#f4efff" : boundary ? "#f8faf9" : "#f2f9f6");
       }
     }
-    return { shading: '<g clip-path="url(#inside)">' + shading + '</g>', caps: caps + names,
+    // Dense winding can cover the puncture dots and their labels. In
+    // this view place them above the linework, below endpoint markers.
+    const front=opts.inkScale<.65 && points.length===features.length && !opts.drawing;
+    return { shading: '<g clip-path="url(#inside)">' + shading + '</g>',
+      caps: front ? "" : caps + names, marks: front ? caps + names : "",
       grid: opts.mesh ? grid(standard, angle) : "", cutouts, roundCaps, handles, obstacles };
   }
 
@@ -2089,10 +2093,10 @@
   }
 
   function pathInk(lines, path, opts, base) {
-    if (!path) return "";
+    if (!path) return base.marks;
     const scale=opts.inkScale ?? 1;
     let s = stroke(path, "#fffdf7", (opts.tidy ? 7.5 : 10)*scale, 'opacity=".98"') +
-      stroke(path, orange, (opts.tidy ? 4.8 : 6.2)*scale);
+      stroke(path, orange, (opts.tidy ? 4.8 : 6.2)*scale) + base.marks;
     const obstacles = base.obstacles.slice();
     for (const [i, line] of lines.entries()) {
       for (const end of [0, 1]) {
@@ -2443,10 +2447,13 @@
       if (words.some(w=>!w) || (closed && !words[0].length)) continue;
       let count = 0;
       for (const word of words) for (const e of word) { e.gate.visits.push(e); count++; }
-      if (count>600) return original;
-      const order=kind==="arc" && lines.length===1 &&
-        S.radius(start)>1-1e-9 && S.radius(end)>1-1e-9 && features.every(f=>!f.r) ?
-        laneOrder(words[0],mesh,lines[0]) : (x,y)=>x.u-y.u;
+      const ordered=kind==="arc" && lines.length===1 &&
+        S.radius(start)>1-1e-9 && S.radius(end)>1-1e-9 && features.every(f=>!f.r);
+      // A three-puncture braid can have over a thousand gate visits but
+      // still admit a much smaller stationary representative. Keep the
+      // separate, stricter limit for computing a continuous slide.
+      if (count>(ordered && features.length===3 ? 1200 : 600)) return original;
+      const order=ordered ? laneOrder(words[0],mesh,lines[0]) : (x,y)=>x.u-y.u;
       for (const gate of mesh.gates) {
         const {a,b,left,right,visits} = gate;
         visits.sort(order);
@@ -3189,8 +3196,24 @@
         }
         const n = size(mapped.lines);
         samples += n + (mapped === raw ? 0 : size(raw.lines));
+        const checkedComparison=target=>{
+          if(!target.changed || D.validate(kind,target.lines,features)) return;
+          const coords=l=>JSON.stringify(D.coordinates(features,l,kind));
+          if(coords(target.lines)===coords(raw.lines)) return target.lines;
+        };
         if (n > 72000 || n * features.length > 360000) {
           record.limited = true;
+          // A bounded, final-only comparison still works beyond the
+          // sweep budget. Never feed this unanimated layout into a map.
+          if(end===plan.duration && n<=260000 && kind==="arc" && features.length===3 &&
+              features.every(f=>f.type==="puncture")) {
+            const target=T.arrange(features,mapped.lines,kind);
+            const lines=checkedComparison(target);
+            if(lines) {
+              record.spaced={lines,shorter:1-target.after/target.before,labels:{...labels},patch:null};
+              record.endpoint=mapped;
+            }
+          }
           return;
         }
         // Appending/editing a suffix commonly leaves every early map intact.
@@ -3206,10 +3229,7 @@
           // A checked representative can be useful even when the sweep
           // between the two drawings cannot be certified. Make it available
           // only for static inspection, never as the input to a later map.
-          if(target.changed && !interpolate && !D.validate(kind,lines,features)) {
-            const coords=l=>JSON.stringify(D.coordinates(features,l,kind));
-            if(coords(lines)===coords(raw.lines)) spaced=lines;
-          }
+          if(!interpolate) spaced=checkedComparison(target);
           if (!interpolate && long) {
             const local=Morph.shorten(features,mapped.lines,kind);
             if (local && T.length(local.lines)<target.before-1e-5 && D.simple(local.lines))
@@ -3221,7 +3241,9 @@
           }
         }
         if(spaced && (!interpolate || T.length(spaced)<T.length(lines)-1e-5)) {
-          record.spaced={lines:spaced,shorter:saving(T.length(mapped.lines),spaced)};
+          // Without the moving chart we need the permutation *after*
+          // the exchange. The mapped frame can still be using its rotation.
+          record.spaced={lines:spaced,shorter:saving(T.length(mapped.lines),spaced),labels:{...labels},patch:null};
         }
         record.rejected = true;
         if (!interpolate) return;
@@ -3294,7 +3316,8 @@
         const still = final ? mapped : { ...mapped, patch: null, labels: fixed };
         return { ...still, ...status, lines, tidy: true, shorter: saving(baseline, lines) };
       }
-      const mapped = record ? mapFrame(record.source, rawTime, options) : plan.frame(0);
+      const mapped = final && record?.endpoint ? record.endpoint :
+        record ? mapFrame(record.source, rawTime, options) : plan.frame(0);
       if (at?.transition) {
         // At the exact boundary retain the settled vertices. Subsequent
         // frames subdivide these same segments in the next map's chart.

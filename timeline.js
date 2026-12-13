@@ -101,8 +101,24 @@
         }
         const n = size(mapped.lines);
         samples += n + (mapped === raw ? 0 : size(raw.lines));
+        const checkedComparison=target=>{
+          if(!target.changed || D.validate(kind,target.lines,features)) return;
+          const coords=l=>JSON.stringify(D.coordinates(features,l,kind));
+          if(coords(target.lines)===coords(raw.lines)) return target.lines;
+        };
         if (n > 72000 || n * features.length > 360000) {
           record.limited = true;
+          // A bounded, final-only comparison still works beyond the
+          // sweep budget. Never feed this unanimated layout into a map.
+          if(end===plan.duration && n<=260000 && kind==="arc" && features.length===3 &&
+              features.every(f=>f.type==="puncture")) {
+            const target=T.arrange(features,mapped.lines,kind);
+            const lines=checkedComparison(target);
+            if(lines) {
+              record.spaced={lines,shorter:1-target.after/target.before,labels:{...labels},patch:null};
+              record.endpoint=mapped;
+            }
+          }
           return;
         }
         // Appending/editing a suffix commonly leaves every early map intact.
@@ -118,10 +134,7 @@
           // A checked representative can be useful even when the sweep
           // between the two drawings cannot be certified. Make it available
           // only for static inspection, never as the input to a later map.
-          if(target.changed && !interpolate && !D.validate(kind,lines,features)) {
-            const coords=l=>JSON.stringify(D.coordinates(features,l,kind));
-            if(coords(lines)===coords(raw.lines)) spaced=lines;
-          }
+          if(!interpolate) spaced=checkedComparison(target);
           if (!interpolate && long) {
             const local=Morph.shorten(features,mapped.lines,kind);
             if (local && T.length(local.lines)<target.before-1e-5 && D.simple(local.lines))
@@ -133,7 +146,9 @@
           }
         }
         if(spaced && (!interpolate || T.length(spaced)<T.length(lines)-1e-5)) {
-          record.spaced={lines:spaced,shorter:saving(T.length(mapped.lines),spaced)};
+          // Without the moving chart we need the permutation *after*
+          // the exchange. The mapped frame can still be using its rotation.
+          record.spaced={lines:spaced,shorter:saving(T.length(mapped.lines),spaced),labels:{...labels},patch:null};
         }
         record.rejected = true;
         if (!interpolate) return;
@@ -206,7 +221,8 @@
         const still = final ? mapped : { ...mapped, patch: null, labels: fixed };
         return { ...still, ...status, lines, tidy: true, shorter: saving(baseline, lines) };
       }
-      const mapped = record ? mapFrame(record.source, rawTime, options) : plan.frame(0);
+      const mapped = final && record?.endpoint ? record.endpoint :
+        record ? mapFrame(record.source, rawTime, options) : plan.frame(0);
       if (at?.transition) {
         // At the exact boundary retain the settled vertices. Subsequent
         // frames subdivide these same segments in the next map's chart.

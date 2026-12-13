@@ -336,7 +336,7 @@
     spaced=spaced && !$("spread").hidden;
     $("spread").setAttribute("aria-pressed",spaced);
     $("spread").textContent=spaced?"Show animated path":"Space strands";
-    if(spaced) frame={...frame,...frame.spaced,tidy:true,patch:null};
+    if(spaced) frame={...frame,...frame.spaced,tidy:true};
     const step = frame.step || plan.steps.at(-1);
     if (step && step !== lastStep) {
       if(!reduced) selected = step.index;
@@ -359,7 +359,7 @@
     $("measure").textContent = relaxing ? "Tightening · "+Math.round(frame.progress*100)+"%"
       : frame.state.cut ? "Temporary cut" : !tightened || !time ? ""
       : frame.shorter ? (frame.shorter < .005 ? "<1" : Math.round(100*frame.shorter)) + "% shorter in the disk"
-      : frame.rejected ? "Slide unavailable" : frame.limited ? "Sampling limit"
+      : frame.spaced ? "Static layout available" : frame.rejected ? "Slide unavailable" : frame.limited ? "Sampling limit"
       : time===duration() ? "Mapped path kept" : "";
     paint(frame);
     $("originalKey").hidden = !$("original").checked || !playback.length;
@@ -887,6 +887,14 @@
   $("homology").onclick = () => {
     pause();
     const action = plan.matrix, source = plan.coordinates;
+    if (!action.length) {
+      $("basis").textContent="The unmarked disk has no first homology generators.";
+      $("equation").textContent="H₁ = 0";
+      document.querySelector(".math-key").hidden=true;
+      $("reading").textContent="Every closed path represents zero, so the induced action is trivial.";
+      $("action").showModal();
+      return;
+    }
     const array = rows => '<div class="math-array" style="grid-template-columns:repeat(' + rows[0].length +
       ',minmax(1em,auto))">' + rows.flat().map(n => '<span>' + String(n).replace("-", "−") + '</span>').join("") + '</div>';
     $("basis").textContent = "Basis order " + features.map(f => f.type==="handle"
@@ -934,7 +942,7 @@
   };
   $("save").onclick = () => {
     const project = { version: 1, planar, features, moves, path: { ...current(), kind }, time:rawTime(),
-      display:{tightened,each:$("eachMove").checked,time,space:space(),closed:isClosed(),camera,xray:$("xray").checked,relations:$("reduce").checked} };
+      display:{tightened,each:$("eachMove").checked,time,space:space(),closed:isClosed(),camera,xray:$("xray").checked,relations:$("reduce").checked,spaced} };
     download(JSON.stringify(project), "crosscap-lab.json", "application/json");
   };
   function loadProject(text, demo = false) {
@@ -964,6 +972,7 @@
     const t=display?.time;
     const raw=Number.isFinite(t) && t>=0 && t<=duration() ? (tightened?readable.toRaw(t):t) : -1;
     seek(Math.abs(raw-data.time)<1e-8 ? t : playTime(data.time));
+    if(display?.spaced===true && frame.spaced) { spaced=true; render(); }
   }
   $("demo").onclick = () => loadProject(JSON.stringify(D.example()), true);
   $("lanternDemo").onclick = () => loadProject(JSON.stringify(Words.example()), true);

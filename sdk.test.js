@@ -6,6 +6,24 @@ const sdk = require("./crosscap-sdk.js");
 const D = require("./disk.js");
 const example = fs.readFileSync(require.resolve("./mixed-example.json"), "utf8");
 
+test("the offline icon uses the same SVG bytes for LF and CRLF checkouts", () => {
+  const html = fs.readFileSync(require.resolve("./Crosscap-Lab.html"), "utf8");
+  const svg = fs.readFileSync(require.resolve("./knot.svg"), "utf8").replace(/\r\n?/g, "\n");
+  const icons = [...html.matchAll(/data:image\/svg\+xml;base64,([\w+/=]+)/g)];
+  assert.equal(icons.length, 2);
+  for (const [,icon] of icons) assert.equal(Buffer.from(icon,"base64").toString("utf8"), svg);
+});
+
+test("the portable SDK reduces the lantern and caps a handled surface", () => {
+  const {features, moves} = sdk.words.example();
+  const result = sdk.reduce(features, moves);
+  assert.deepEqual(result.moves, []);
+  assert.ok(result.rules.includes("Lantern relation"));
+  const torus = sdk.addHandle([],0,0,.14,.78);
+  assert.equal(sdk.geometry3d.build(torus).boundaries.length, 1);
+  assert.equal(sdk.geometry3d.build(torus,{closed:true}).boundaries.length, 0);
+});
+
 test("portable SDK runs without a DOM in CommonJS and as one browser script", () => {
   assert.deepEqual(sdk.example(), JSON.parse(example));
   const sandbox = {};

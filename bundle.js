@@ -1,7 +1,10 @@
 // Make a portable demonstration for opening offline or sharing as one file.
 const fs = require("node:fs");
 const path = require("node:path");
-const read = name => fs.readFileSync(path.join(__dirname, name), "utf8").replace(/^\uFEFF/, "");
+// Normalize before encoding the SVG. A checkout can change line endings
+// in plain text, but Git cannot normalize them inside a base64 data URL.
+const read = name => fs.readFileSync(path.join(__dirname, name), "utf8")
+  .replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
 const mark = "data:image/svg+xml;base64," + Buffer.from(read("knot.svg")).toString("base64");
 const html = read("index.html")
   .replaceAll("./knot.svg", mark)

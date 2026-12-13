@@ -3,6 +3,18 @@ const assert = require("node:assert/strict");
 const { svg, project, unproject, diskSVG, renderDisk, data } = require("./scene.js");
 const { distance, point, presets, centers, r, frame } = require("./engine.js");
 
+test("dense braid drawings keep all three puncture labels above the strands",()=>{
+  const {features,moves,path}=require("./threebraid.js").example();
+  const final=require("./disk.js").compile(features,moves,path).frame();
+  const diagram=diskSVG(final,{kind:"arc",inkScale:.25});
+  const stroke=diagram.indexOf('stroke="#ed5028"');
+  assert.ok(stroke>0);
+  for(const label of ["p₁","p₂","p₃"]) {
+    assert.ok(diagram.indexOf(">"+label+"<")>stroke);
+    assert.equal(diagram.split(">"+label+"<").length,2);
+  }
+});
+
 test("the drawing projection round-trips points, including near the outer rim", () => {
   for (let i = 0; i <= 32; i++) {
     const radius = i / 32;

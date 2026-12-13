@@ -40,6 +40,8 @@ function checkSlides(features,moves,path,onlyEnd=false) {
     if(braid && moves.length===7 && end===view.duration) {
       const comparison=view.frame(end).spaced;
       assert.ok(comparison.shorter>.3);
+      assert.deepEqual(comparison.labels,{p1:"p1",p2:"p2",p3:"p3"});
+      assert.equal(comparison.patch,null);
       assert.deepEqual(crossings(comparison.lines,features),word);
       assert.ok(D.simple(comparison.lines));
       assert.equal(D.validate(path.kind,comparison.lines,features),"");
@@ -63,6 +65,26 @@ test("seven alternating braid moves retain all turns through global and local sl
   moves[1].op="D-";
   const word=Array.from({length:7},(_,i)=>moves[i%2]);
   assert.deepEqual(checkSlides(features,word,path),[2,6,12,28,50,110,192]);
+});
+
+test("a dense eighth move offers a shorter static comparison without changing playback",()=>{
+  const {features,moves,path}=example();
+  moves[1].op="D-";
+  const word=Array.from({length:8},(_,i)=>moves[i%2]);
+  const plan=D.compile(features,word,path);
+  const view=Timeline.create(plan,features,word,path.kind);
+  const final=view.frame();
+  assert.ok(final.limited);
+  assert.ok(final.spaced?.shorter>.40);
+  assert.deepEqual(final.spaced.labels,{p1:"p1",p2:"p2",p3:"p3"});
+  const shorter=final.spaced.lines;
+  assert.ok(D.simple(shorter));
+  assert.equal(D.validate(path.kind,shorter,features),"");
+  assert.deepEqual(crossings(shorter,features),crossings(final.lines,features));
+  assert.deepEqual(shorter.map(l=>[l[0],l.at(-1)]),final.lines.map(l=>[l[0],l.at(-1)]));
+  assert.deepEqual(D.coordinates(features,shorter,path.kind),D.coordinates(features,final.lines,path.kind));
+  assert.ok(!view.frame(view.duration-.1,{preview:true}).spaced);
+  assert.equal(view.frame().lines,final.lines);
 });
 
 test("five alternating handle twists still shorten through sewn seam hits",()=>{

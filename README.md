@@ -56,13 +56,17 @@ The implementation follows the braid and twist relations in Farb and Margalit, [
 
 ## Comparing representatives
 
+If the last few turns still overlap, look for **Space strands** at the end of a move. It shows a static layout when the engine has found a shorter path with matching reduced crossings but cannot verify the full motion to that layout. **Show animated path** returns to the continuous slide. Resuming playback always uses the animated path. Saving a project remembers which layout was visible.
+
+To try an eighth move, open **File → Long braid**, select step six and choose **Add step** to copy its inverse pair twist. Scrub to the end and choose **Space strands**. In this example the comparison is about 47% shorter in the flat disk. The motion to that particular layout exceeds the animation budget.
+
 **File → Long braid** opens after move five of seven alternating half twists and inverse pair twists. Reset to watch from the beginning. For four or more playback moves on different supports the editor enables **Tighten after each move** by default. A single support can combine powers directly. On long words the engine reuses the settled input instead of tracing the entire unreduced trajectory for each comparison. The percentage measures the local change from the current mapped path. The first two moves retain the raw comparison for the short example.
 
 Playback reuses accepted slides when the diagram and mapped vertices are unchanged. Between charts, redundant samples can be compressed in empty strips. For a dense braid, the moving preview samples at a coarser resolution. Completed maps, the inputs to later moves and exports use the full computation. When global strand spacing cannot be animated safely, the player tries local shortening. It keeps the mapped path if neither succeeds. A sequence with genuine growth can exceed even the tracing budget. The display then stops at a previously resolved frame.
 
 Choose **File → Arc comparison** for the left divider under $H_{1,2}$ followed by $D_{2,3}^{-1}$. Choose **Replay tightening** to inspect the final slide again. The purple marks under the timeline show when the representative changes. Use the speed control or scrub in either direction.
 
-By default **Tightened** plays the complete **As mapped** sequence. At 7 seconds the dashed teal loop is a temporary cut with four strand ends on its lips. The cut closes at 10 seconds. From 10 to 12 seconds the arc slides into its shorter layout. Its length falls from 14.45 to 8.84 in flat unit-disk coordinates. This comparison excludes jumps across identified rims and uses the same metric in both views. With **Tighten after each move** enabled, each accepted layout becomes the input to the next generator. The same example then lasts 14 seconds. In both modes a crosscap slide finishes both phases before tightening.
+In **Arc comparison**, **Tightened** first plays the complete **As mapped** sequence. At 7 seconds the dashed teal loop is a temporary cut with four strand ends on its lips. The cut closes at 10 seconds. From 10 to 12 seconds the arc slides into its shorter layout. Its length falls from 14.45 to 8.84 in flat unit-disk coordinates. This comparison excludes jumps across identified rims and uses the same metric in all views. With **Tighten after each move** enabled, each accepted layout becomes the input to the next generator. The same example then lasts 14 seconds. In both modes a crosscap slide finishes both phases before tightening.
 
 [tighten.js](tighten.js) divides the disk into convex cells with marked centers as vertices. For each strand it records oriented edge crossings, cancels successive inverse crossings, spaces the remaining crossings in their original transverse order and rounds corners. A closed loop within the disk uses cyclic reduction. If evenly spaced lanes fail in a narrow passage, a second attempt rounds a simplified version of the sampled path. The use of edge crossings is inspired by [normal curves](https://link.springer.com/article/10.1365/s13291-022-00265-5#Sec2).
 
@@ -224,7 +228,7 @@ Use `[]` for a blank disk. A feature has `{id, type, x, y, r}` in unit-disk coor
 | `threeBraid.example()` | Return the three-puncture project. |
 | `threeBraid.classify(features, moves)` | Compute the supported braid type, lift matrix, trace and stretch factor. Unsupported inputs return `null`. |
 
-A source path has `{kind, pieces}`. Each piece is an ordered array of `{x,y}` points. Consecutive pieces meet at antipodal representatives of a crosscap or reflected offsets on paired rims. Use `U`, `T`, `Y`, `H`, `D`, `A` or `B` as operation codes, with a trailing minus for an inverse. Use both IDs of one handle for `A` and `B`. The legacy project flag `planar: true` denotes the orientable editor, including handles. The editor accepts one seam model per project. Time is measured in elementary phases. A slide takes two phases. For continuous playback call `plan.frame(t)` between zero and `plan.duration`. Omitting time gives the completed map. The rendered polylines are available in `frame.lines`. Compose moves in the plan to retain seam information and avoid repeated resampling.
+A source path has `{kind, pieces}`. Each piece is an ordered array of `{x,y}` points. Consecutive pieces meet at antipodal representatives of a crosscap or reflected offsets on paired rims. Use `U`, `T`, `Y`, `H`, `D`, `A`, `B` or `R` as operation codes, with a trailing minus for an inverse. Use both IDs of one handle for `A` and `B` and a single boundary ID for `R`. The legacy project flag `planar: true` denotes the orientable editor, including handles. The editor accepts one seam model per project. Time is measured in elementary phases. A slide takes two phases. For continuous playback call `plan.frame(t)` between zero and `plan.duration`. Omitting time gives the completed map. The rendered polylines are available in `frame.lines`. Compose moves in the plan to retain seam information and avoid repeated resampling.
 
 ~~~js
 const torus = Lab.addHandle([], 0, 0, 0.14, 0.78);
@@ -247,8 +251,8 @@ const paths3d = final.lines.map(line => mesh.path(line));
 Use Node.js 20 or later. Rebuild both portable files after editing the source, then run the tests.
 
 ~~~sh
-node bundle.js
-node --test
+npm run build
+npm test
 ~~~
 
 The drawing logic lives in [draw.js](draw.js), the reference maps in [engine.js](engine.js), homology in [homology.js](homology.js), the SVG renderer in [scene.js](scene.js), and the editor in [app.js](app.js).
